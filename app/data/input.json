@@ -1,0 +1,16 @@
+{
+  "approach": "expected",
+  "d_mean": 20,
+  "d_std": 5,
+  "d_max": 30,
+  "L": 5,
+  "K": 1500,
+  "h": 100,
+  "p": 200,
+  "V": 400,
+  "z_min": 1.6449,
+  "s_max": 200,
+  "lipschitz": 200,
+  "eps": 0.5,
+  "max_iter": 20000
+}
