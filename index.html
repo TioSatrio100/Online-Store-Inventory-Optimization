@@ -145,6 +145,9 @@ td.num{text-align:right;font-family:var(--font-mono)}
 .chain .arrow{align-self:center;font-family:var(--font-mono);font-size:34px;color:var(--red);font-weight:700}
 pre.code{font-family:var(--font-mono);font-size:21px;line-height:1.5;background:var(--ink);color:#f2f2f2;padding:26px 30px;white-space:pre;overflow:hidden;border-left:8px solid var(--red)}
 pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
+table.sm{font-size:22px}
+table.sm th{padding:9px 14px;font-size:16px}
+table.sm td{padding:8px 14px}
 </style>
 </head>
 <body>
@@ -156,6 +159,9 @@ pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
   <span class="kicker reveal">Методы оптимизации · ITMO · 2026</span>
   <span class="num reveal">01 / 08</span>
   <h1 class="reveal">Оптимизация размера заказа и страхового запаса</h1>
+  <div class="reveal" style="position:absolute;left:120px;top:590px">
+    <div class="imgframe"><div style="width:1360px;height:240px;overflow:hidden"><img src="assets/warehouse.jpg" style="width:100%;height:100%;object-fit:cover;object-position:50% 55%;max-width:none;max-height:none" alt="Склад со штабелями паллет"></div></div>
+  </div>
   <div class="who reveal"><b>Субагио Сатрио</b>поток 1.3</div>
   <div class="redline"></div>
 </section>
@@ -211,23 +217,32 @@ pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
   <div class="grid-frame"></div>
   <div class="slide-pad">
     <div class="title-row reveal"><span class="kicker">04 — Методы</span><h2>Методы решения</h2></div>
-    <div class="cols reveal" style="height:auto">
+    <div class="cols reveal" style="height:auto;align-items:flex-start">
       <div class="col">
-        <ul class="plain">
+        <ul class="plain" style="font-size:24px;line-height:1.6;margin-bottom:18px">
           <li>Без склада оптимальная партия Q ≈ 472 — на склад не помещается</li>
           <li>Ограничение склада активно: Q = 500 − s</li>
           <li>Задача сводится к одной переменной s</li>
-          <li>Для каждого s партия Q(s) = min(Q*(s), 500 − s, 400)</li>
+          <li>Q(s) = min(Q*(s), 500 − s, 400)</li>
         </ul>
+        <table class="sm">
+          <tr><th>s</th><th>Q*(s)</th><th>500 − s</th><th>Q(s)</th><th>F, руб./год</th></tr>
+          <tr><td class="num">118,39</td><td class="num">475,2</td><td class="num">381,6</td><td class="num">381,6</td><td class="num">50 507</td></tr>
+          <tr class="hi"><td class="num">120,53</td><td class="num">472,5</td><td class="num">379,5</td><td class="num">379,5</td><td class="num">50 443</td></tr>
+          <tr><td class="num">150</td><td class="num">468,0</td><td class="num">350,0</td><td class="num">350,0</td><td class="num">53 786</td></tr>
+          <tr><td class="num">200</td><td class="num">468,0</td><td class="num">300,0</td><td class="num">300,0</td><td class="num">61 500</td></tr>
+        </table>
+        <p style="margin-top:16px;font-size:22px;color:var(--grey);line-height:1.5">Симплекс не подходит (нелинейность), Беллман не нужен (один этап), ГА и SA избыточны для одной переменной.</p>
       </div>
       <div class="col">
-        <table>
+        <div class="imgframe"><img src="assets/slide4_q_vs_s.png" style="width:760px" alt="Q*(s), 500 − s и Q(s)"></div>
+        <p class="capt" style="margin:8px 0 14px">Q*(s) всегда выше линии склада, поэтому Q(s) = 500 − s</p>
+        <table class="sm">
           <tr><th>Метод</th><th>Роль</th></tr>
           <tr><td>Метод ломаных</td><td>поиск s* на [118,4; 200]</td></tr>
           <tr><td>Перебор, шаг 0,01</td><td>проверка в тесте</td></tr>
-          <tr><td>Условия Лагранжа</td><td>проверка вручную: λ ≈ 27,5 &gt; 0</td></tr>
+          <tr><td>Условия Лагранжа</td><td>вручную: λ ≈ 27,5 &gt; 0</td></tr>
         </table>
-        <p style="margin-top:20px;font-size:24px;color:var(--grey);line-height:1.5">Симплекс не подходит (нелинейность), Беллман не нужен (один этап), ГА и SA избыточны для одной переменной.</p>
       </div>
     </div>
   </div>
@@ -239,17 +254,23 @@ pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
   <div class="slide-pad">
     <div class="title-row reveal"><span class="kicker">05 — Алгоритм</span><h2>Алгоритм, ГОСТ 19.701-90</h2></div>
     <div class="cols reveal" style="align-items:flex-start">
-      <div class="col" style="text-align:center;flex:none;width:520px">
-        <div class="imgframe"><img src="assets/main.png" style="height:600px" alt="Общая схема алгоритма"></div>
+      <div class="col" style="text-align:center;flex:none;width:430px">
+        <div class="imgframe"><img src="assets/main.png" style="height:560px" alt="Общая схема алгоритма"></div>
         <p class="capt">Общая схема</p>
       </div>
-      <div class="col" style="text-align:center;flex:none;width:440px">
-        <div class="imgframe"><img src="assets/broken_lines.png" style="height:600px" alt="Метод ломаных"></div>
+      <div class="col" style="text-align:center;flex:none;width:330px">
+        <div class="imgframe"><img src="assets/broken_lines.png" style="height:560px" alt="Метод ломаных"></div>
         <p class="capt">Метод ломаных</p>
       </div>
       <div class="col">
-        <p style="font-size:26px;line-height:1.6;margin-bottom:20px">Вход: f, a, b, L, eps, max_iter.<br>Выход: s*, число итераций, признак сходимости.</p>
-        <p style="font-size:26px;line-height:1.6">B — лучшее найденное значение, R — минимальная нижняя оценка. Остановка: B − R ≤ eps или k = max_iter.</p>
+        <p style="font-size:22px;line-height:1.45;margin-bottom:12px">Вход: f, a, b, L, eps, max_iter. Выход: s*, итерации, сходимость. B — лучшее значение, R — нижняя оценка. Остановка: B − R ≤ eps или k = max_iter.</p>
+        <div class="imgframe"><img src="assets/slide5_broken_lines.png" style="width:640px" alt="Нижняя оценка после 5 итераций"></div>
+        <table class="sm" style="margin-top:14px">
+          <tr><th>k</th><th>0</th><th>5</th><th>25</th><th>50</th><th>100</th><th>175</th></tr>
+          <tr><td>B</td><td class="num">50 507</td><td class="num">50 443</td><td class="num">50 443</td><td class="num">50 443</td><td class="num">50 443</td><td class="num">50 443</td></tr>
+          <tr><td>R</td><td class="num">47 843</td><td class="num">50 247</td><td class="num">50 422</td><td class="num">50 437</td><td class="num">50 441</td><td class="num">50 442</td></tr>
+          <tr class="hi"><td>B − R</td><td class="num">2 664,6</td><td class="num">195,8</td><td class="num">20,8</td><td class="num">5,4</td><td class="num">1,4</td><td class="num">0,5</td></tr>
+        </table>
       </div>
     </div>
   </div>
@@ -271,19 +292,25 @@ pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
       <span class="arrow">→</span>
       <div class="node"><b>solver.solve</b><p>округление, склад, сервис</p></div>
     </div>
-    <div class="cols reveal" style="height:auto;margin-top:44px">
+    <div class="cols reveal" style="height:auto;margin-top:30px;align-items:flex-start">
+      <div class="col" style="flex:none;width:660px">
+        <div class="imgframe"><img src="assets/slide6_convergence.png" style="width:620px" alt="Сходимость B и R"></div>
+        <p class="capt" style="margin-top:8px">B и R сходятся: остановка на итерации 175</p>
+      </div>
       <div class="col">
-        <ul class="plain" style="font-size:26px;line-height:1.7">
+        <ul class="plain" style="font-size:22px;line-height:1.55;margin-bottom:14px">
           <li>Метод ломаных вызывает f(s) в каждой итерации</li>
           <li>Для каждого s партия Q(s) учитывает склад</li>
           <li>s округляется вверх, Q вниз, ограничения проверяются заново</li>
+          <li>Вне цепочки: перебор (тест) и Лагранж (вручную, λ ≈ 27,5)</li>
         </ul>
-      </div>
-      <div class="col">
-        <div class="cardgrid" style="grid-template-columns:1fr 1fr">
-          <div class="card"><span class="tag">Тест</span><h3>Перебор</h3><p>тот же минимум при шаге 0,01</p></div>
-          <div class="card"><span class="tag">Вручную</span><h3>Лагранж</h3><p>λ ≈ 27,5 &gt; 0, вне программы</p></div>
-        </div>
+        <table class="sm">
+          <tr><th>Показатель</th><th>expected</th><th>guaranteed</th></tr>
+          <tr><td>Нижняя граница s</td><td class="num">118,39</td><td class="num">150</td></tr>
+          <tr><td>s / Q</td><td class="num">120,53 / 379,47</td><td class="num">150 / 350</td></tr>
+          <tr><td>F, руб./год</td><td class="num">50 443</td><td class="num">53 786</td></tr>
+          <tr class="hi"><td>Итераций</td><td class="num">175</td><td class="num">9</td></tr>
+        </table>
       </div>
     </div>
   </div>
@@ -436,7 +463,7 @@ const presentation=new SlidePresentation();
 class InlineEditor{
   constructor(){
     this.isActive=false;
-    this.storageKey='deck-inventory-content-v2';
+    this.storageKey='deck-inventory-content-v3';
     this.toggleBtn=document.getElementById('editToggle');
     this.hotzone=document.querySelector('.edit-hotzone');
     this.editableSel='h1,h2,h3,p,td,th,span.sub,div.bignum';
