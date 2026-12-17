@@ -1,0 +1,487 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Оптимизация размера заказа и страхового запаса</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Nunito:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0a0a0a;
+  --paper:#ffffff;
+  --grey:#6b6b6b;
+  --line:#d8d8d8;
+  --red:#ff3300;
+  --font-display:'Archivo',sans-serif;
+  --font-body:'Nunito',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  --stage-bg:#ffffff;
+  --slide-bg:#ffffff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font-body);color:var(--ink)}
+
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000}
+@media print{
+  html,body{width:1920px;height:auto;overflow:visible;background:#fff}
+  .deck-viewport{position:static;overflow:visible;background:#fff}
+  .deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}
+  .slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .deck-controls,.edit-hotzone,.edit-toggle{display:none!important}
+  .reveal{opacity:1!important;transform:none!important}
+}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.slide.visible .reveal{opacity:1;transform:translateY(0)}
+.reveal:nth-child(1){transition-delay:.05s}
+.reveal:nth-child(2){transition-delay:.12s}
+.reveal:nth-child(3){transition-delay:.19s}
+.reveal:nth-child(4){transition-delay:.26s}
+.reveal:nth-child(5){transition-delay:.33s}
+.reveal:nth-child(6){transition-delay:.4s}
+
+.grid-frame{position:absolute;inset:0;pointer-events:none}
+.grid-frame::before,.grid-frame::after{content:"";position:absolute;background:var(--ink)}
+.grid-frame::before{left:88px;top:0;width:3px;height:100%}
+.grid-frame::after{right:88px;top:0;width:3px;height:100%}
+.kicker{font-family:var(--font-mono);font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+.pageno{position:absolute;right:120px;bottom:48px;font-family:var(--font-mono);font-size:20px;color:var(--grey)}
+.deckname{position:absolute;left:120px;bottom:48px;font-family:var(--font-mono);font-size:20px;color:var(--grey)}
+.slide-pad{position:absolute;left:120px;right:120px;top:88px;bottom:120px}
+
+h1,h2,h3{font-family:var(--font-display);font-weight:800;letter-spacing:-.01em}
+
+#s0{background:var(--paper)}
+#s0 .kicker{position:absolute;left:120px;top:88px}
+#s0 h1{position:absolute;left:120px;top:220px;width:1400px;font-size:112px;line-height:1.02}
+#s0 .num{position:absolute;right:120px;top:88px;font-family:var(--font-mono);font-size:22px;color:var(--grey)}
+#s0 .sub{position:absolute;left:120px;top:560px;font-size:34px;color:var(--grey);max-width:1100px;line-height:1.4}
+#s0 .who{position:absolute;left:120px;bottom:88px;font-size:26px}
+#s0 .who b{display:block;font-family:var(--font-display);font-weight:700;font-size:30px}
+#s0 .redline{position:absolute;right:120px;top:0;bottom:0;width:260px;background:var(--red)}
+#s0 .redline span{position:absolute;bottom:88px;right:40px;color:#fff;font-family:var(--font-mono);font-size:22px;writing-mode:vertical-rl;letter-spacing:.1em}
+
+.title-row{display:flex;align-items:baseline;gap:40px;margin-bottom:56px}
+.title-row h2{font-size:64px}
+
+.cols{display:flex;gap:64px;height:100%}
+.col{flex:1;min-width:0}
+
+.cardgrid{display:grid;gap:28px}
+.card{border:3px solid var(--ink);padding:32px 36px}
+.card h3{font-size:30px;margin-bottom:14px}
+.card p{font-size:26px;line-height:1.45;color:#222}
+.card .tag{font-family:var(--font-mono);font-size:18px;color:var(--red);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;display:block}
+
+.formula{font-family:var(--font-mono);font-size:38px;background:var(--ink);color:#fff;padding:28px 36px;display:inline-block;margin-bottom:28px}
+.formula small{display:block;font-size:22px;color:#bbb;margin-top:10px}
+
+.cmd{font-family:var(--font-mono);font-size:24px;background:#f3f3f3;border-left:6px solid var(--red);padding:16px 24px;margin-bottom:12px;white-space:pre-wrap}
+
+table{width:100%;border-collapse:collapse;font-size:26px}
+th{text-align:left;padding:16px 20px;border-bottom:4px solid var(--ink);font-family:var(--font-mono);font-size:19px;text-transform:uppercase;letter-spacing:.06em;color:var(--grey)}
+td{padding:16px 20px;border-bottom:1px solid var(--line)}
+td.mono{font-family:var(--font-mono)}
+tr.hi td{font-weight:700;background:#fdf1ed}
+
+.bignum{font-family:var(--font-display);font-weight:800;color:var(--red);line-height:1;font-size:104px}
+.bignum + p{font-size:24px;color:var(--grey);margin-top:6px}
+
+ul.plain{list-style:none;font-size:27px;line-height:1.9}
+ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
+
+.imgframe{border:3px solid var(--ink);padding:14px;display:inline-block;background:#fff}
+.imgframe img{display:block}
+.capt{font-family:var(--font-mono);font-size:20px;color:var(--grey);margin-top:14px}
+
+.dot{width:14px;height:14px;background:var(--red);display:inline-block;border-radius:50%;margin-right:10px}
+
+.deck-controls{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.9);border:2px solid var(--ink);padding:8px 14px;border-radius:999px;font-family:var(--font-mono);font-size:16px}
+.deck-controls button{border:none;background:none;cursor:pointer;font-family:inherit;font-size:16px;padding:4px 10px}
+.deck-controls button:hover{color:var(--red)}
+.deck-controls .count{color:var(--grey)}
+
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:14px;left:14px;z-index:10001;opacity:0;pointer-events:none;transition:opacity .3s ease;border:2px solid var(--ink);background:#fff;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+.edit-toggle.active{background:var(--red);color:#fff;border-color:var(--red)}
+[contenteditable="true"]{outline:2px dashed var(--red);outline-offset:4px}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<section class="slide active" id="s0">
+  <div class="grid-frame"></div>
+  <span class="kicker reveal">Методы оптимизации · ITMO · 2026</span>
+  <span class="num reveal">01 / 11</span>
+  <h1 class="reveal">Оптимизация размера заказа и страхового запаса</h1>
+  <p class="sub reveal">От текста задачи к системе оптимизации — сквозной проект по методам оптимизации</p>
+  <div class="who reveal"><b>Субагио Сатрио</b>поток 1.3</div>
+  <div class="redline"><span>СКВОЗНОЙ ПРОЕКТ</span></div>
+</section>
+
+<section class="slide" id="s1">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">02 — Задача</span><h2>Сколько заказывать и когда</h2></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card"><span class="tag">Цель</span><h3>Минимум затрат</h3><p>Заказ + хранение + дефицит, руб./год</p></div>
+      <div class="card"><span class="tag">Решения</span><h3>Q и s</h3><p>Размер партии и точка перезаказа</p></div>
+      <div class="card"><span class="tag">Случайность</span><h3>Спрос</h3><p>N(20; 5²) шт./день, поставка 5 дней</p></div>
+      <div class="card"><span class="tag">Ограничения</span><h3>Склад и сервис</h3><p>400 шт., вероятность не ниже 95 %</p></div>
+    </div>
+    <div class="title-row reveal" style="margin-top:40px;margin-bottom:24px"><h3 style="font-size:28px">Работа со случайным фактором</h3></div>
+    <table class="reveal">
+      <tr><th>Подход</th><th>Когда применяется</th><th>Эффект на решение</th></tr>
+      <tr><td>Математическое ожидание (основной)</td><td>заказы повторяются многократно, распределение известно</td><td>минимум средних затрат за год</td></tr>
+      <tr><td>Гарантированный результат (сравнение)</td><td>цена ошибки высока, нужна надёжность</td><td>наихудший спрос 30 шт./день, выше затраты</td></tr>
+    </table>
+    <p class="reveal" style="margin-top:28px;font-size:24px;color:var(--grey);max-width:1500px">Допущения: один товар, спрос независим по дням без сезонности, срок поставки постоянен, партия приходит целиком. Вне модели: бюджет закупки, срок годности, несколько поставщиков.</p>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">02</span>
+</section>
+
+<section class="slide" id="s2">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">03 — Этап а</span><h2>Факторы и ограничения</h2></div>
+    <div class="cols reveal">
+      <div class="col">
+        <table>
+          <tr><th>Фактор</th><th>Тип</th><th>Значение</th></tr>
+          <tr><td>Q — партия</td><td>управляемый</td><td>(0; 400] шт.</td></tr>
+          <tr><td>s — перезаказ</td><td>управляемый</td><td>[100; 200] шт.</td></tr>
+          <tr><td>Спрос d</td><td>случайный</td><td>N(20; 5²)</td></tr>
+          <tr><td>K, h, p</td><td>параметр</td><td>1500 / 100 / 200 руб.</td></tr>
+          <tr><td>V — склад</td><td>параметр</td><td>400 шт.</td></tr>
+          <tr><td>L — срок поставки</td><td>параметр</td><td>5 дней</td></tr>
+        </table>
+      </div>
+      <div class="col">
+        <table>
+          <tr><th>Ограничение</th><th>Формула</th><th>Тип</th></tr>
+          <tr><td>Склад</td><td class="mono">Q+s−100≤400</td><td>мягкое</td></tr>
+          <tr><td>Сервис</td><td class="mono">P(d_L≤s)≥0,95</td><td>жёсткое</td></tr>
+          <tr><td>Партия</td><td class="mono">0&lt;Q≤400</td><td>жёсткое</td></tr>
+          <tr><td>Перезаказ</td><td class="mono">100≤s≤200</td><td>жёсткое</td></tr>
+        </table>
+        <p style="margin-top:28px;font-size:24px;color:var(--grey);line-height:1.5">Значения K, h, p, V, L — допущения задачи. Ограничения совместны: Q = 300, s = 120 допустимы.</p>
+      </div>
+    </div>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">03</span>
+</section>
+
+<section class="slide" id="s3">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">04 — Этап б</span><h2>Математическая модель</h2></div>
+    <div class="reveal formula">F(Q,s) = K·D/Q + h·(Q/2 + s − μ) + p·D/Q·n(s) → min<small>D = 7300 шт./год, μ = 100 шт., n(s) — ожидаемая нехватка за цикл</small></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr)">
+      <div class="card"><h3>K·D/Q</h3><p>Оформление заказов — убывает с ростом Q</p></div>
+      <div class="card"><h3>h·(...)</h3><p>Хранение среднего запаса</p></div>
+      <div class="card"><h3>p·D/Q·n(s)</h3><p>Потери от дефицита</p></div>
+    </div>
+    <p class="reveal" style="margin-top:32px;font-size:24px;color:var(--grey)">Задача нелинейная, непрерывная, одноэтапная; стохастика сведена к детерминированной через E[F].</p>
+    <p class="reveal" style="margin-top:16px;font-size:24px;color:var(--grey)">Проверка: Q = 300, s = 120 даёт F ≈ 54 299 руб./год при выполненных ограничениях.</p>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">04</span>
+</section>
+
+<section class="slide" id="s4">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">05 — Этап в</span><h2>Метод: ломаные + Лагранж</h2></div>
+    <div class="cols reveal">
+      <div class="col">
+        <ul class="plain">
+          <li>Свободный оптимум Q*≈468 не помещается на склад</li>
+          <li>Активно ограничение: Q = 500 − s</li>
+          <li>Задача сводится к одной переменной s</li>
+          <li>Метод ломаных ищет минимум, L = 200 (500 при смене h и p)</li>
+          <li>Множители Лагранжа проверяют: λ ≥ 0</li>
+        </ul>
+      </div>
+      <div class="col" style="text-align:center">
+        <div class="imgframe"><img src="assets/main.png" style="height:600px" alt="Общая схема алгоритма"></div>
+        <p class="capt">Общая схема</p>
+      </div>
+    </div>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">05</span>
+</section>
+
+<section class="slide" id="s5">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">06 — Этап г</span><h2>Алгоритм, ГОСТ 19.701-90</h2></div>
+    <div class="cols reveal" style="align-items:flex-start">
+      <div class="col" style="text-align:center">
+        <div class="imgframe"><img src="assets/broken_lines.png" style="height:640px" alt="Метод ломаных"></div>
+        <p class="capt">Метод ломаных</p>
+      </div>
+      <div class="col">
+        <p style="font-size:26px;line-height:1.6;margin-bottom:24px">Вход: f, a, b, L, eps, max_iter.<br>Выход: s*, число итераций, признак сходимости.</p>
+        <p style="font-size:26px;line-height:1.6">B — лучшее найденное значение, R — минимальная нижняя оценка на отрезках. Остановка: B − R ≤ eps либо k = max_iter.</p>
+      </div>
+    </div>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">06</span>
+</section>
+
+<section class="slide" id="s6">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">07 — Этап е</span><h2>Ход решения</h2></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(4,1fr);margin-bottom:40px">
+      <div class="card"><span class="tag">Шаг 1</span><h3>Граница s</h3><p>Сервис 95 % даёт s ≥ 118,39</p></div>
+      <div class="card"><span class="tag">Шаг 2</span><h3>Склад</h3><p>Партия ≈ 468 не помещается, Q = 500 − s</p></div>
+      <div class="card"><span class="tag">Шаг 3</span><h3>Поиск</h3><p>Метод ломаных: s = 120,53, 175 итераций</p></div>
+      <div class="card"><span class="tag">Шаг 4</span><h3>Округление</h3><p>s = 121 вверх, Q = 379 вниз, ограничения проверены</p></div>
+    </div>
+    <table class="reveal">
+      <tr><th>Проверка</th><th>Результат</th></tr>
+      <tr><td>Склад</td><td>379 + 121 − 100 = 400 ≤ 400</td></tr>
+      <tr><td>Сервис</td><td>121 ≥ 118,39</td></tr>
+      <tr><td>Ручная точка Q = 300, s = 120</td><td>54 299 руб./год — дороже оптимума (50 443)</td></tr>
+    </table>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">07</span>
+</section>
+
+<section class="slide" id="s7">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">08 — Этап е</span><h2>Результат</h2></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr);margin-bottom:48px">
+      <div class="card"><div class="bignum">121</div><p>s, шт. (целое)</p></div>
+      <div class="card"><div class="bignum">379</div><p>Q, шт. (целое)</p></div>
+      <div class="card"><div class="bignum">50 445</div><p>руб./год</p></div>
+    </div>
+    <table class="reveal">
+      <tr><th>Подход</th><th>s</th><th>Q</th><th>Затраты, руб./год</th></tr>
+      <tr><td>Математическое ожидание</td><td>120,53</td><td>379,47</td><td>50 443</td></tr>
+      <tr class="hi"><td>Гарантированный результат</td><td>150</td><td>350</td><td>53 786 (+3343)</td></tr>
+    </table>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">08</span>
+</section>
+
+<section class="slide" id="s8">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">09 — Проверка</span><h2>Верификация и чувствительность</h2></div>
+    <div class="cols reveal">
+      <div class="col" style="text-align:center">
+        <div class="imgframe"><img src="assets/cost.png" style="height:560px" alt="График затрат"></div>
+        <p class="capt">F(s) при оптимальном Q(s)</p>
+      </div>
+      <div class="col">
+        <ul class="plain" style="margin-bottom:28px">
+          <li>Перебор с шагом 0,01 — тот же минимум</li>
+          <li>λ ≈ 27,5 &gt; 0 из обоих уравнений Лагранжа</li>
+          <li>11 модульных тестов пройдены</li>
+        </ul>
+        <table>
+          <tr><th>h</th><th>p</th><th>s</th><th>Затраты</th></tr>
+          <tr><td>50</td><td>200</td><td>121,6</td><td>39 916</td></tr>
+          <tr><td>200</td><td>200</td><td>118,8</td><td>70 878</td></tr>
+          <tr><td>100</td><td>100</td><td>118,4</td><td>50 061</td></tr>
+          <tr><td>100</td><td>400</td><td>123,8</td><td>50 815</td></tr>
+        </table>
+        <p style="margin-top:20px;font-size:22px;color:var(--grey)">Сильнее всего влияет h.</p>
+      </div>
+    </div>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">09</span>
+</section>
+
+<section class="slide" id="s9">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">10 — Программа</span><h2>Программа и проектирование</h2></div>
+    <div class="cols reveal">
+      <div class="col">
+        <div class="cmd">cd app
+python -m src.cli data/input.json
+python -m src.cli data/input.json --approach guaranteed
+python -m unittest discover -s tests -t . -v</div>
+        <table style="margin-top:28px">
+          <tr><th>Модуль</th><th>Роль</th></tr>
+          <tr><td class="mono">cli.py</td><td>файлы, аргументы, вывод</td></tr>
+          <tr><td class="mono">solver.py</td><td>проверка, метод ломаных, округление</td></tr>
+          <tr><td class="mono">model.py</td><td>затраты, нехватка, партия</td></tr>
+        </table>
+      </div>
+      <div class="col">
+        <ul class="plain">
+          <li>Зависимости: cli → solver → model</li>
+          <li>7 функциональных и 6 нефункциональных требований</li>
+          <li>Матрица трассируемости: требование → модуль → тест</li>
+          <li>AS-IS и TO-BE процесса выбора партии</li>
+          <li>Риски: заниженная константа Липшица, округление</li>
+          <li>Не реализовано: веб-интерфейс, несколько товаров</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">10</span>
+</section>
+
+<section class="slide" id="s10">
+  <div class="grid-frame"></div>
+  <div class="slide-pad">
+    <div class="title-row reveal"><span class="kicker">11 — Этап ж</span><h2>Заключение</h2></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr)">
+      <div class="card"><span class="dot"></span><h3>Область применения</h3><p>Один товар, случайный спрос, ограниченный склад</p></div>
+      <div class="card"><span class="dot"></span><h3>Трудности</h3><p>Активное ограничение склада; округление и повторная проверка</p></div>
+      <div class="card"><span class="dot"></span><h3>Улучшения</h3><p>Несколько товаров, бюджет, имитация спроса</p></div>
+    </div>
+    <p class="reveal" style="margin-top:44px;font-size:27px">Репозиторий: docs/а–ж, app/ (код + 11 тестов), docs/design/.</p>
+    <p class="reveal" style="margin-top:12px;font-size:24px;font-family:var(--font-mono);color:var(--grey)">github.com/TioSatrio100/Online-Store-Inventory-Optimization</p>
+  </div>
+  <span class="deckname">Запас · ITMO</span><span class="pageno">11</span>
+</section>
+
+</main>
+</div>
+
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Режим редактирования (E)">✏️</button>
+<div class="deck-controls">
+  <button id="prevBtn">←</button>
+  <span class="count" id="countLbl">1 / 11</span>
+  <button id="nextBtn">→</button>
+</div>
+
+<script>
+class SlidePresentation{
+  constructor(){
+    this.slides=document.querySelectorAll('.slide');
+    this.current=0;
+    this.stage=document.getElementById('deckStage');
+    this.countLbl=document.getElementById('countLbl');
+    this.setupStageScale();
+    this.setupKeyboardNav();
+    this.setupTouchNav();
+    this.setupButtons();
+    this.showSlide(0);
+  }
+  setupStageScale(){
+    const scale=()=>{
+      const f=Math.min(window.innerWidth/1920, window.innerHeight/1080);
+      const x=(window.innerWidth-1920*f)/2, y=(window.innerHeight-1080*f)/2;
+      this.stage.style.transform=`translate(${x}px, ${y}px) scale(${f})`;
+    };
+    scale();
+    window.addEventListener('resize',scale);
+  }
+  setupKeyboardNav(){
+    document.addEventListener('keydown',e=>{
+      if(e.target.getAttribute && e.target.getAttribute('contenteditable')==='true') return;
+      if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){this.showSlide(this.current+1);e.preventDefault();}
+      if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){this.showSlide(this.current-1);e.preventDefault();}
+      if(e.key==='Home') this.showSlide(0);
+      if(e.key==='End') this.showSlide(this.slides.length-1);
+    });
+  }
+  setupTouchNav(){
+    let sx=0;
+    document.addEventListener('touchstart',e=>sx=e.touches[0].clientX);
+    document.addEventListener('touchend',e=>{
+      const dx=e.changedTouches[0].clientX-sx;
+      if(dx>60) this.showSlide(this.current-1);
+      if(dx<-60) this.showSlide(this.current+1);
+    });
+    let wheelLock=false;
+    document.addEventListener('wheel',e=>{
+      if(wheelLock) return;
+      wheelLock=true;
+      setTimeout(()=>wheelLock=false,500);
+      if(e.deltaY>10) this.showSlide(this.current+1);
+      if(e.deltaY<-10) this.showSlide(this.current-1);
+    });
+  }
+  setupButtons(){
+    document.getElementById('prevBtn').addEventListener('click',()=>this.showSlide(this.current-1));
+    document.getElementById('nextBtn').addEventListener('click',()=>this.showSlide(this.current+1));
+  }
+  showSlide(i){
+    this.current=Math.max(0,Math.min(i,this.slides.length-1));
+    this.slides.forEach((s,idx)=>{
+      s.classList.toggle('active',idx===this.current);
+      s.classList.toggle('visible',idx===this.current);
+    });
+    this.countLbl.textContent=`${this.current+1} / ${this.slides.length}`;
+  }
+}
+const presentation=new SlidePresentation();
+
+class InlineEditor{
+  constructor(){
+    this.isActive=false;
+    this.storageKey='deck-inventory-content-v2';
+    this.toggleBtn=document.getElementById('editToggle');
+    this.hotzone=document.querySelector('.edit-hotzone');
+    this.editableSel='h1,h2,h3,p,td,th,span.sub,div.bignum';
+    this.load();
+    this.bind();
+  }
+  bind(){
+    this.toggleBtn.addEventListener('click',()=>this.toggleEditMode());
+    let hideTimeout=null;
+    const scheduleHide=()=>{hideTimeout=setTimeout(()=>{if(!this.isActive)this.toggleBtn.classList.remove('show');},400);};
+    this.hotzone.addEventListener('mouseenter',()=>{clearTimeout(hideTimeout);this.toggleBtn.classList.add('show');});
+    this.hotzone.addEventListener('mouseleave',scheduleHide);
+    this.toggleBtn.addEventListener('mouseenter',()=>clearTimeout(hideTimeout));
+    this.toggleBtn.addEventListener('mouseleave',scheduleHide);
+    this.hotzone.addEventListener('click',()=>this.toggleEditMode());
+    document.addEventListener('keydown',e=>{
+      if((e.key==='e'||e.key==='E') && !(e.target.getAttribute && e.target.getAttribute('contenteditable')==='true')) this.toggleEditMode();
+    });
+  }
+  toggleEditMode(){
+    this.isActive=!this.isActive;
+    this.toggleBtn.classList.toggle('active',this.isActive);
+    document.querySelectorAll(this.editableSel).forEach(el=>{
+      if(this.isActive) el.setAttribute('contenteditable','true');
+      else el.removeAttribute('contenteditable');
+    });
+    if(!this.isActive) this.save();
+  }
+  save(){
+    const data={};
+    document.querySelectorAll('.slide').forEach(slide=>{
+      data[slide.id]=slide.innerHTML;
+    });
+    try{localStorage.setItem(this.storageKey,JSON.stringify(data));}catch(e){}
+  }
+  load(){
+    try{
+      const raw=localStorage.getItem(this.storageKey);
+      if(!raw) return;
+      const data=JSON.parse(raw);
+      Object.keys(data).forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.innerHTML=data[id];
+      });
+    }catch(e){}
+  }
+}
+const editor=new InlineEditor();
+</script>
+</body>
+</html>
