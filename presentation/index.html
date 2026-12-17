@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -117,6 +117,34 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 .edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
 .edit-toggle.active{background:var(--red);color:#fff;border-color:var(--red)}
 [contenteditable="true"]{outline:2px dashed var(--red);outline-offset:4px}
+svg text{font-family:var(--font-body)}
+td.num{text-align:right;font-family:var(--font-mono)}
+.barrow{display:flex;align-items:center;gap:28px;margin-bottom:22px}
+.barlabel{width:420px;font-size:26px;line-height:1.3}
+.barscale{position:relative;width:1000px;height:56px;background:repeating-linear-gradient(90deg,transparent 0,transparent 99px,var(--line) 99px,var(--line) 100px)}
+.barfill{position:absolute;left:0;top:0;height:56px;background:var(--ink)}
+.barover{position:absolute;top:0;height:56px;background:var(--red)}
+.limit{position:absolute;left:800px;top:-14px;bottom:-14px;width:4px;background:var(--red)}
+.barval{font-family:var(--font-mono);font-size:24px;width:220px}
+.costrow{display:flex;align-items:center;gap:24px;margin-bottom:14px}
+.costlabel{width:300px;font-size:24px}
+.costbar{display:flex;height:44px;flex:none}
+.seg{display:block;height:44px;flex:none}
+.seg.order{background:var(--ink)}
+.seg.hold{background:#9a9a9a}
+.seg.short{background:var(--red)}
+.costrow b{font-family:var(--font-mono);font-size:24px}
+.legend{display:flex;gap:36px;font-size:22px;margin:8px 0 18px 324px;color:var(--grey)}
+.legend i{display:inline-block;width:20px;height:20px;margin-right:10px;vertical-align:-3px}
+.chain{display:flex;align-items:stretch;gap:14px}
+.chain .node{flex:1;border:3px solid var(--ink);padding:22px 20px;min-width:0}
+.chain .node b{font-family:var(--font-mono);font-size:22px;display:block;margin-bottom:8px;word-break:break-all}
+.chain .node p{font-size:21px;line-height:1.35;color:#222}
+.chain .node.hot{background:var(--ink);color:#fff}
+.chain .node.hot p{color:#ddd}
+.chain .arrow{align-self:center;font-family:var(--font-mono);font-size:34px;color:var(--red);font-weight:700}
+pre.code{font-family:var(--font-mono);font-size:21px;line-height:1.5;background:var(--ink);color:#f2f2f2;padding:26px 30px;white-space:pre;overflow:hidden;border-left:8px solid var(--red)}
+pre.code.out{background:#f3f3f3;color:var(--ink);font-size:23px}
 </style>
 </head>
 <body>
@@ -126,7 +154,7 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide active" id="s0">
   <div class="grid-frame"></div>
   <span class="kicker reveal">Методы оптимизации · ITMO · 2026</span>
-  <span class="num reveal">01 / 11</span>
+  <span class="num reveal">01 / 08</span>
   <h1 class="reveal">Оптимизация размера заказа и страхового запаса</h1>
   <div class="who reveal"><b>Субагио Сатрио</b>поток 1.3</div>
   <div class="redline"></div>
@@ -142,13 +170,11 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
       <div class="card"><span class="tag">Случайность</span><h3>Спрос</h3><p>N(20; 5²) шт./день, поставка 5 дней</p></div>
       <div class="card"><span class="tag">Ограничения</span><h3>Склад и сервис</h3><p>400 шт., вероятность не ниже 95 %</p></div>
     </div>
-    <div class="title-row reveal" style="margin-top:40px;margin-bottom:24px"><h3 style="font-size:28px">Работа со случайным фактором</h3></div>
-    <table class="reveal">
-      <tr><th>Подход</th><th>Когда применяется</th><th>Эффект на решение</th></tr>
-      <tr><td>Математическое ожидание (основной)</td><td>заказы повторяются многократно, распределение известно</td><td>минимум средних затрат за год</td></tr>
-      <tr><td>Гарантированный результат (сравнение)</td><td>цена ошибки высока, нужна надёжность</td><td>наихудший спрос 30 шт./день, выше затраты</td></tr>
-    </table>
-    <p class="reveal" style="margin-top:28px;font-size:24px;color:var(--grey);max-width:1500px">Допущения: один товар, спрос независим по дням без сезонности, срок поставки постоянен, партия приходит целиком. Вне модели: бюджет закупки, срок годности, несколько поставщиков.</p>
+    <ul class="plain reveal" style="margin-top:44px">
+      <li>Запас падает до s — оформляем заказ, партия Q приходит через 5 дней</li>
+      <li>Основной подход — математическое ожидание; для сравнения — худший спрос (30 шт./день)</li>
+      <li>K, h, p, V, L — допущения задачи, а не данные реального магазина</li>
+    </ul>
   </div>
   <span class="deckname">Запас · ITMO</span><span class="pageno">02</span>
 </section>
@@ -156,28 +182,25 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s2">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">03 — Этап а</span><h2>Факторы и ограничения</h2></div>
-    <div class="cols reveal">
+    <div class="title-row reveal"><span class="kicker">03 — Модель</span><h2>Математическая модель</h2></div>
+    <div class="reveal formula">F(Q,s) = K·D/Q + h·(Q/2 + s − μ) + p·D/Q·n(s) → min<small>D = 7300 шт./год, μ = 100 шт., n(s) — ожидаемая нехватка за цикл</small></div>
+    <div class="cols reveal" style="height:auto">
       <div class="col">
-        <table>
-          <tr><th>Фактор</th><th>Тип</th><th>Значение</th></tr>
-          <tr><td>Q — партия</td><td>управляемый</td><td>(0; 400] шт.</td></tr>
-          <tr><td>s — перезаказ</td><td>управляемый</td><td>[100; 200] шт.</td></tr>
-          <tr><td>Спрос d</td><td>случайный</td><td>N(20; 5²)</td></tr>
-          <tr><td>K, h, p</td><td>параметр</td><td>1500 / 100 / 200 руб.</td></tr>
-          <tr><td>V — склад</td><td>параметр</td><td>400 шт.</td></tr>
-          <tr><td>L — срок поставки</td><td>параметр</td><td>5 дней</td></tr>
-        </table>
+        <div class="cardgrid" style="grid-template-columns:1fr">
+          <div class="card"><h3>K·D/Q — заказы</h3><p>убывают с ростом партии</p></div>
+          <div class="card"><h3>h·(Q/2 + s − μ) — хранение</h3><p>растёт с ростом партии и запаса</p></div>
+          <div class="card"><h3>p·D/Q·n(s) — дефицит</h3><p>убывает с ростом s</p></div>
+        </div>
       </div>
       <div class="col">
         <table>
-          <tr><th>Ограничение</th><th>Формула</th><th>Тип</th></tr>
-          <tr><td>Склад</td><td class="mono">Q+s−100≤400</td><td>мягкое</td></tr>
-          <tr><td>Сервис</td><td class="mono">P(d_L≤s)≥0,95</td><td>жёсткое</td></tr>
-          <tr><td>Партия</td><td class="mono">0&lt;Q≤400</td><td>жёсткое</td></tr>
-          <tr><td>Перезаказ</td><td class="mono">100≤s≤200</td><td>жёсткое</td></tr>
+          <tr><th>Ограничение</th><th>Формула</th></tr>
+          <tr><td>Склад</td><td class="mono">Q + s − 100 ≤ 400</td></tr>
+          <tr><td>Сервис 95 %</td><td class="mono">s ≥ 118,39</td></tr>
+          <tr><td>Партия</td><td class="mono">0 &lt; Q ≤ 400</td></tr>
+          <tr><td>Перезаказ</td><td class="mono">s ≤ 200</td></tr>
         </table>
-        <p style="margin-top:28px;font-size:24px;color:var(--grey);line-height:1.5">Значения K, h, p, V, L — допущения задачи. Ограничения совместны: Q = 300, s = 120 допустимы.</p>
+        <p style="margin-top:20px;font-size:24px;color:var(--grey)">Нелинейная, непрерывная, одноэтапная задача.</p>
       </div>
     </div>
   </div>
@@ -187,15 +210,26 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s3">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">04 — Этап б</span><h2>Математическая модель</h2></div>
-    <div class="reveal formula">F(Q,s) = K·D/Q + h·(Q/2 + s − μ) + p·D/Q·n(s) → min<small>D = 7300 шт./год, μ = 100 шт., n(s) — ожидаемая нехватка за цикл</small></div>
-    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr)">
-      <div class="card"><h3>K·D/Q</h3><p>Оформление заказов — убывает с ростом Q</p></div>
-      <div class="card"><h3>h·(...)</h3><p>Хранение среднего запаса</p></div>
-      <div class="card"><h3>p·D/Q·n(s)</h3><p>Потери от дефицита</p></div>
+    <div class="title-row reveal"><span class="kicker">04 — Методы</span><h2>Методы решения</h2></div>
+    <div class="cols reveal" style="height:auto">
+      <div class="col">
+        <ul class="plain">
+          <li>Без склада оптимальная партия Q ≈ 472 — на склад не помещается</li>
+          <li>Ограничение склада активно: Q = 500 − s</li>
+          <li>Задача сводится к одной переменной s</li>
+          <li>Для каждого s партия Q(s) = min(Q*(s), 500 − s, 400)</li>
+        </ul>
+      </div>
+      <div class="col">
+        <table>
+          <tr><th>Метод</th><th>Роль</th></tr>
+          <tr><td>Метод ломаных</td><td>поиск s* на [118,4; 200]</td></tr>
+          <tr><td>Перебор, шаг 0,01</td><td>проверка в тесте</td></tr>
+          <tr><td>Условия Лагранжа</td><td>проверка вручную: λ ≈ 27,5 &gt; 0</td></tr>
+        </table>
+        <p style="margin-top:20px;font-size:24px;color:var(--grey);line-height:1.5">Симплекс не подходит (нелинейность), Беллман не нужен (один этап), ГА и SA избыточны для одной переменной.</p>
+      </div>
     </div>
-    <p class="reveal" style="margin-top:32px;font-size:24px;color:var(--grey)">Задача нелинейная, непрерывная, одноэтапная; стохастика сведена к детерминированной через E[F].</p>
-    <p class="reveal" style="margin-top:16px;font-size:24px;color:var(--grey)">Проверка: Q = 300, s = 120 даёт F ≈ 54 299 руб./год при выполненных ограничениях.</p>
   </div>
   <span class="deckname">Запас · ITMO</span><span class="pageno">04</span>
 </section>
@@ -203,20 +237,19 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s4">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">05 — Этап в</span><h2>Метод: ломаные + Лагранж</h2></div>
-    <div class="cols reveal">
-      <div class="col">
-        <ul class="plain">
-          <li>Свободный оптимум Q*≈468 не помещается на склад</li>
-          <li>Активно ограничение: Q = 500 − s</li>
-          <li>Задача сводится к одной переменной s</li>
-          <li>Метод ломаных ищет минимум, L = 200 (500 при смене h и p)</li>
-          <li>Множители Лагранжа проверяют: λ ≥ 0</li>
-        </ul>
-      </div>
-      <div class="col" style="text-align:center">
+    <div class="title-row reveal"><span class="kicker">05 — Алгоритм</span><h2>Алгоритм, ГОСТ 19.701-90</h2></div>
+    <div class="cols reveal" style="align-items:flex-start">
+      <div class="col" style="text-align:center;flex:none;width:520px">
         <div class="imgframe"><img src="assets/main.png" style="height:600px" alt="Общая схема алгоритма"></div>
         <p class="capt">Общая схема</p>
+      </div>
+      <div class="col" style="text-align:center;flex:none;width:440px">
+        <div class="imgframe"><img src="assets/broken_lines.png" style="height:600px" alt="Метод ломаных"></div>
+        <p class="capt">Метод ломаных</p>
+      </div>
+      <div class="col">
+        <p style="font-size:26px;line-height:1.6;margin-bottom:20px">Вход: f, a, b, L, eps, max_iter.<br>Выход: s*, число итераций, признак сходимости.</p>
+        <p style="font-size:26px;line-height:1.6">B — лучшее найденное значение, R — минимальная нижняя оценка. Остановка: B − R ≤ eps или k = max_iter.</p>
       </div>
     </div>
   </div>
@@ -226,15 +259,31 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s5">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">06 — Этап г</span><h2>Алгоритм, ГОСТ 19.701-90</h2></div>
-    <div class="cols reveal" style="align-items:flex-start">
-      <div class="col" style="text-align:center">
-        <div class="imgframe"><img src="assets/broken_lines.png" style="height:640px" alt="Метод ломаных"></div>
-        <p class="capt">Метод ломаных</p>
+    <div class="title-row reveal"><span class="kicker">06 — Взаимодействие</span><h2>Как методы работают вместе</h2></div>
+    <div class="chain reveal">
+      <div class="node"><b>cli.main</b><p>читает JSON, аргументы</p></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>solver.validate</b><p>проверка входа</p></div>
+      <span class="arrow">→</span>
+      <div class="node hot"><b>broken_lines</b><p>ищет s на [lower_s; s_max]</p></div>
+      <span class="arrow">⇄</span>
+      <div class="node"><b>model</b><p>f(s) = cost(best_q(s), s)</p></div>
+      <span class="arrow">→</span>
+      <div class="node"><b>solver.solve</b><p>округление, склад, сервис</p></div>
+    </div>
+    <div class="cols reveal" style="height:auto;margin-top:44px">
+      <div class="col">
+        <ul class="plain" style="font-size:26px;line-height:1.7">
+          <li>Метод ломаных вызывает f(s) в каждой итерации</li>
+          <li>Для каждого s партия Q(s) учитывает склад</li>
+          <li>s округляется вверх, Q вниз, ограничения проверяются заново</li>
+        </ul>
       </div>
       <div class="col">
-        <p style="font-size:26px;line-height:1.6;margin-bottom:24px">Вход: f, a, b, L, eps, max_iter.<br>Выход: s*, число итераций, признак сходимости.</p>
-        <p style="font-size:26px;line-height:1.6">B — лучшее найденное значение, R — минимальная нижняя оценка на отрезках. Остановка: B − R ≤ eps либо k = max_iter.</p>
+        <div class="cardgrid" style="grid-template-columns:1fr 1fr">
+          <div class="card"><span class="tag">Тест</span><h3>Перебор</h3><p>тот же минимум при шаге 0,01</p></div>
+          <div class="card"><span class="tag">Вручную</span><h3>Лагранж</h3><p>λ ≈ 27,5 &gt; 0, вне программы</p></div>
+        </div>
       </div>
     </div>
   </div>
@@ -244,19 +293,48 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s6">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">07 — Этап е</span><h2>Ход решения</h2></div>
-    <div class="cardgrid reveal" style="grid-template-columns:repeat(4,1fr);margin-bottom:40px">
-      <div class="card"><span class="tag">Шаг 1</span><h3>Граница s</h3><p>Сервис 95 % даёт s ≥ 118,39</p></div>
-      <div class="card"><span class="tag">Шаг 2</span><h3>Склад</h3><p>Партия ≈ 468 не помещается, Q = 500 − s</p></div>
-      <div class="card"><span class="tag">Шаг 3</span><h3>Поиск</h3><p>Метод ломаных: s = 120,53, 175 итераций</p></div>
-      <div class="card"><span class="tag">Шаг 4</span><h3>Округление</h3><p>s = 121 вверх, Q = 379 вниз, ограничения проверены</p></div>
+    <div class="title-row reveal"><span class="kicker">07 — Реализация</span><h2>Реализация</h2></div>
+    <div class="cols reveal" style="height:auto;align-items:flex-start">
+      <div class="col" style="flex:1.15">
+        <p class="capt" style="margin:0 0 10px">app/src/solver.py</p>
+        <pre class="code">def broken_lines(f, a, b, L, eps, max_iter):
+    points = [(a, f(a)), (b, f(b))]
+    for iteration in range(max_iter):
+        best = min(value for _, value in points)
+        bound, x, i = min(
+            ((f1 + f2) / 2 - L * (x2 - x1) / 2,
+             (x1 + x2) / 2 + (f1 - f2) / (2 * L), i)
+            for i, ((x1, f1), (x2, f2))
+            in enumerate(zip(points, points[1:]))
+        )
+        if best - bound &lt;= eps:
+            return best_point(points), iteration, True
+        points.insert(i + 1, (x, f(x)))
+    return best_point(points), max_iter, False</pre>
+        <p class="capt" style="margin-top:14px">best_point — сокращение: min(points, key=…)[0]</p>
+      </div>
+      <div class="col">
+        <p class="capt" style="margin:0 0 10px">python -m src.cli data/input.json</p>
+        <pre class="code out">Подход: expected
+
+--- Непрерывное решение ---
+Точка перезаказа s: 120.53 шт.
+Размер партии Q: 379.47 шт.
+Затраты F: 50443 руб./год
+
+--- Целое решение ---
+Точка перезаказа s: 121 шт.
+Размер партии Q: 379 шт.
+Затраты F: 50445 руб./год
+Склад: выполнено
+Сервис: выполнено
+
+--- Расчёт ---
+Число итераций: 175
+Сходимость: да
+Время расчёта: 0.0101 сек.</pre>
+      </div>
     </div>
-    <table class="reveal">
-      <tr><th>Проверка</th><th>Результат</th></tr>
-      <tr><td>Склад</td><td>379 + 121 − 100 = 400 ≤ 400</td></tr>
-      <tr><td>Сервис</td><td>121 ≥ 118,39</td></tr>
-      <tr><td>Ручная точка Q = 300, s = 120</td><td>54 299 руб./год — дороже оптимума (50 443)</td></tr>
-    </table>
   </div>
   <span class="deckname">Запас · ITMO</span><span class="pageno">07</span>
 </section>
@@ -264,95 +342,21 @@ ul.plain li::before{content:"— ";color:var(--red);font-weight:700}
 <section class="slide" id="s7">
   <div class="grid-frame"></div>
   <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">08 — Этап е</span><h2>Результат</h2></div>
-    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr);margin-bottom:48px">
+    <div class="title-row reveal"><span class="kicker">08 — Итоги</span><h2>Результат и выводы</h2></div>
+    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr);margin-bottom:36px">
       <div class="card"><div class="bignum">121</div><p>s, шт. (целое)</p></div>
       <div class="card"><div class="bignum">379</div><p>Q, шт. (целое)</p></div>
       <div class="card"><div class="bignum">50 445</div><p>руб./год</p></div>
     </div>
-    <table class="reveal">
-      <tr><th>Подход</th><th>s</th><th>Q</th><th>Затраты, руб./год</th></tr>
-      <tr><td>Математическое ожидание</td><td>120,53</td><td>379,47</td><td>50 443</td></tr>
-      <tr class="hi"><td>Гарантированный результат</td><td>150</td><td>350</td><td>53 786 (+3343)</td></tr>
-    </table>
+    <ul class="plain reveal" style="font-size:26px;line-height:1.7">
+      <li>Гарантированный подход (s = 150, Q = 350): 53 786 руб./год, дороже на 3 343</li>
+      <li>Сильнее всего влияет стоимость хранения h: 39 916 при h = 50, 70 878 при h = 200</li>
+      <li>Проверка: перебор с шагом 0,01 и 11 модульных тестов</li>
+      <li>Границы: один товар, случайный спрос, без сезонности и случайной поставки</li>
+    </ul>
+    <p class="reveal" style="margin-top:24px;font-size:22px;font-family:var(--font-mono);color:var(--grey)">github.com/TioSatrio100/Online-Store-Inventory-Optimization</p>
   </div>
   <span class="deckname">Запас · ITMO</span><span class="pageno">08</span>
-</section>
-
-<section class="slide" id="s8">
-  <div class="grid-frame"></div>
-  <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">09 — Проверка</span><h2>Верификация и чувствительность</h2></div>
-    <div class="cols reveal">
-      <div class="col" style="text-align:center">
-        <div class="imgframe"><img src="assets/cost.png" style="height:560px" alt="График затрат"></div>
-        <p class="capt">F(s) при оптимальном Q(s)</p>
-      </div>
-      <div class="col">
-        <ul class="plain" style="margin-bottom:28px">
-          <li>Перебор с шагом 0,01 — тот же минимум</li>
-          <li>λ ≈ 27,5 &gt; 0 из обоих уравнений Лагранжа</li>
-          <li>11 модульных тестов пройдены</li>
-        </ul>
-        <table>
-          <tr><th>h</th><th>p</th><th>s</th><th>Затраты</th></tr>
-          <tr><td>50</td><td>200</td><td>121,6</td><td>39 916</td></tr>
-          <tr><td>200</td><td>200</td><td>118,8</td><td>70 878</td></tr>
-          <tr><td>100</td><td>100</td><td>118,4</td><td>50 061</td></tr>
-          <tr><td>100</td><td>400</td><td>123,8</td><td>50 815</td></tr>
-        </table>
-        <p style="margin-top:20px;font-size:22px;color:var(--grey)">Сильнее всего влияет h.</p>
-      </div>
-    </div>
-  </div>
-  <span class="deckname">Запас · ITMO</span><span class="pageno">09</span>
-</section>
-
-<section class="slide" id="s9">
-  <div class="grid-frame"></div>
-  <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">10 — Программа</span><h2>Программа и проектирование</h2></div>
-    <div class="cols reveal">
-      <div class="col">
-        <div class="cmd">cd app
-python -m src.cli data/input.json
-python -m src.cli data/input.json --approach guaranteed
-python -m unittest discover -s tests -t . -v</div>
-        <table style="margin-top:28px">
-          <tr><th>Модуль</th><th>Роль</th></tr>
-          <tr><td class="mono">cli.py</td><td>файлы, аргументы, вывод</td></tr>
-          <tr><td class="mono">solver.py</td><td>проверка, метод ломаных, округление</td></tr>
-          <tr><td class="mono">model.py</td><td>затраты, нехватка, партия</td></tr>
-        </table>
-      </div>
-      <div class="col">
-        <ul class="plain">
-          <li>Зависимости: cli → solver → model</li>
-          <li>7 функциональных и 6 нефункциональных требований</li>
-          <li>Матрица трассируемости: требование → модуль → тест</li>
-          <li>AS-IS и TO-BE процесса выбора партии</li>
-          <li>Риски: заниженная константа Липшица, округление</li>
-          <li>Не реализовано: веб-интерфейс, несколько товаров</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-  <span class="deckname">Запас · ITMO</span><span class="pageno">10</span>
-</section>
-
-<section class="slide" id="s10">
-  <div class="grid-frame"></div>
-  <div class="slide-pad">
-    <div class="title-row reveal"><span class="kicker">11 — Этап ж</span><h2>Заключение</h2></div>
-    <div class="cardgrid reveal" style="grid-template-columns:repeat(3,1fr)">
-      <div class="card"><span class="dot"></span><h3>Область применения</h3><p>Один товар, случайный спрос, ограниченный склад</p></div>
-      <div class="card"><span class="dot"></span><h3>Трудности</h3><p>Активное ограничение склада; округление и повторная проверка</p></div>
-      <div class="card"><span class="dot"></span><h3>Улучшения</h3><p>Несколько товаров, бюджет, имитация спроса</p></div>
-    </div>
-    <p class="reveal" style="margin-top:44px;font-size:27px">Репозиторий: docs/а–ж, app/ (код + 11 тестов), docs/design/.</p>
-    <p class="reveal" style="margin-top:12px;font-size:24px;font-family:var(--font-mono);color:var(--grey)">github.com/TioSatrio100/Online-Store-Inventory-Optimization</p>
-  </div>
-  <span class="deckname">Запас · ITMO</span><span class="pageno">11</span>
 </section>
 
 </main>
@@ -362,7 +366,7 @@ python -m unittest discover -s tests -t . -v</div>
 <button class="edit-toggle" id="editToggle" title="Режим редактирования (E)">✏️</button>
 <div class="deck-controls">
   <button id="prevBtn">←</button>
-  <span class="count" id="countLbl">1 / 11</span>
+  <span class="count" id="countLbl">1 / 8</span>
   <button id="nextBtn">→</button>
 </div>
 
